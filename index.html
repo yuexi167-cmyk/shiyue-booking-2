@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>HI海洋之心天空之鏡沙灘車 汐月教練｜營運後台預約系統（LINE + Google Sheet）</title>
+<style>
+:root{
+  --sea:#7EC8E3;
+  --bg:#ffffff;
+  --text:#6b5f57;
+}
+body{margin:0;font-family:"PingFang TC",sans-serif;background:var(--bg);color:var(--text);}
+.container{max-width:520px;margin:auto;padding:16px;padding-bottom:260px;}
+.header{text-align:center;padding:10px 0;}
+.header h1{margin:0;font-size:26px;color:var(--sea);}
+.header p{font-size:12px;opacity:.6;}
+section{margin:18px 0;}
+.title{font-size:14px;margin-bottom:10px;color:#c58b9a;}
+.card{padding:12px;border-radius:14px;background:#f5fbff;border:1px solid #d9f0ff;margin-bottom:10px;}
+.card span{color:var(--sea);font-weight:bold;}
+.input{width:100%;padding:10px;border-radius:10px;border:1px solid #eee;margin:6px 0;}
+.row{display:flex;justify-content:space-between;align-items:center;margin-top:10px;}
+.counter button{width:32px;height:32px;border-radius:50%;border:1px solid var(--sea);background:#fff;font-size:16px;}
+.counter input{width:40px;border:none;text-align:center;font-size:16px;}
+.footer{position:fixed;bottom:0;left:0;right:0;background:#fff;padding:15px;box-shadow:0 -5px 20px rgba(0,0,0,.08);}
+.total{text-align:center;font-size:22px;color:var(--sea);font-weight:bold;}
+.preview{font-size:12px;background:#f5fbff;padding:10px;border-radius:10px;margin-top:8px;height:90px;overflow:auto;}
+.cta{margin-top:10px;display:flex;gap:8px;}
+button.primary{flex:1;background:var(--sea);border:none;padding:12px;border-radius:14px;color:#fff;}
+button.line{flex:1;background:#06C755;border:none;color:#fff;border-radius:14px;}
+small{font-size:11px;color:#999;}
+</style>
+</head>
+<body>
+
+<div class="container">
+
+<div class="header">
+  <h1>HI海洋之心天空之鏡沙灘車 汐月教練</h1>
+  <p>預約｜自動接單系統</p>
+</div>
+
+<section>
+<div class="title">預約資訊</div>
+<input class="input" id="name" placeholder="姓名">
+<input class="input" id="phone" placeholder="電話">
+<input class="input" id="date" type="date">
+<select class="input" id="time">
+  <option value="">選擇時段</option>
+  <option>08:00</option>
+  <option>10:00</option>
+  <option>13:00</option>
+  <option>15:00</option>
+  <option>17:00</option>
+</select>
+<input class="input" id="people" type="number" placeholder="人數">
+</section>
+
+<section>
+<div class="title">體驗方案（車數）</div>
+
+<div class="card">單純騎車40分鐘 $800<div class="row"><small>車數</small><div class="counter"><button onclick="change(0,-1)">-</button><input id="c0" value="0" readonly><button onclick="change(0,1)">+</button></div></div></div>
+<div class="card">騎乘+拍照90分鐘 $1200<div class="row"><small>車數</small><div class="counter"><button onclick="change(1,-1)">-</button><input id="c1" value="0" readonly><button onclick="change(1,1)">+</button></div></div></div>
+<div class="card">海岸日出體驗 $1500<div class="row"><small>車數</small><div class="counter"><button onclick="change(2,-1)">-</button><input id="c2" value="0" readonly><button onclick="change(2,1)">+</button></div></div></div>
+
+</section>
+
+</div>
+
+<div class="footer">
+<div class="total">總計：$<span id="total">0</span></div>
+<div class="preview" id="preview"></div>
+<div class="cta">
+<button class="primary" onclick="sendToBackend()">送出訂單（進後台）</button>
+<button class="line" onclick="openLine()">LINE預約</button>
+</div>
+</div>
+
+<script>
+const prices=[800,1200,1500];
+let qty=[0,0,0];
+
+// 🔥 Google Sheet 後台 API（你要去設定）
+const GOOGLE_SCRIPT_URL="請貼上你的Google Apps Script網址";
+const LINE_URL="https://lin.ee/7fLGyL0";
+
+function change(i,d){
+  qty[i]=Math.max(0,qty[i]+d);
+  document.getElementById('c'+i).value=qty[i];
+  calc();
+}
+
+function build(){
+  let total=0;
+  let text="【HI海洋之心天空之鏡沙灘車 汐月教練 預約單】\n";
+
+  const name=document.getElementById("name").value;
+  const phone=document.getElementById("phone").value;
+  const date=document.getElementById("date").value;
+  const time=document.getElementById("time").value;
+  const people=document.getElementById("people").value;
+
+  if(name) text+=`姓名：${name}\n`;
+  if(phone) text+=`電話：${phone}\n`;
+  if(date) text+=`日期：${date}\n`;
+  if(time) text+=`時段：${time}\n`;
+  if(people) text+=`人數：${people}\n`;
+
+  const names=["40分鐘","90分鐘","日出體驗"];
+
+  qty.forEach((q,i)=>{
+    if(q>0){
+      const sub=q*prices[i];
+      total+=sub;
+      text+=`${names[i]} x${q} = $${sub}\n`;
+    }
+  });
+
+  text+=`\n總金額：$${total}`;
+
+  return {text,total};
+}
+
+function calc(){
+  const d=build();
+  document.getElementById("total").innerText=d.total;
+  document.getElementById("preview").innerText=d.text;
+}
+
+// 🔥 送進 Google Sheet（真正後台）
+function sendToBackend(){
+  const data=build();
+
+  fetch(GOOGLE_SCRIPT_URL,{
+    method:"POST",
+    body:JSON.stringify({
+      text:data.text,
+      time:new Date().toISOString()
+    })
+  })
+  .then(()=>{
+    alert("已進入後台系統（Google Sheet）");
+  })
+  .catch(()=>alert("送出失敗，但LINE仍可用"));
+}
+
+// LINE 預約（官方入口）
+function openLine(){
+  const msg=encodeURIComponent(build().text);
+  window.open("https://line.me/R/msg/text/?"+msg,"_blank");
+}
+
+calc();
+</script>
+
+<!-- ===============================
+🔥 你還需要做的後台（Google Sheet）
+===================================
+
+STEP 1：建立 Google Sheet
+STEP 2：開 Apps Script
+STEP 3：貼上以下程式
+
+function doPost(e){
+  var sheet = SpreadsheetApp.getActiveSheet();
+  var data = JSON.parse(e.postData.contents);
+
+  sheet.appendRow([new Date(), data.text]);
+
+  return ContentService.createTextOutput("OK");
+}
+
+STEP 4：部署為 Web App
+STEP 5：貼回這個系統 GOOGLE_SCRIPT_URL
+
+===================================
+--> 
+
+</body>
+</html>
